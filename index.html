@@ -25,15 +25,16 @@
     .hint { color: #cedbd7; font-size: .9rem; line-height: 1.6; margin: .4rem 0 1.4rem; }
     label, legend { font-weight: 600; }
     .field { display: block; margin-top: 1.4rem; }
-    input[type="text"], input[type="number"] { display: block; width: 100%; min-width: 0; min-height: 48px; margin-top: .6rem; border: 1px solid #6f8784; border-radius: .5rem; padding: .85rem; background: #fffaf0; color: #162e2c; font: inherit; font-size: max(1rem, 16px); }
-    input:focus-visible { outline-color: #f0d7a2; outline-offset: 2px; }
+    input[type="text"], input[type="number"], select { display: block; width: 100%; min-width: 0; min-height: 48px; margin-top: .6rem; border: 1px solid #6f8784; border-radius: .5rem; padding: .85rem; background: #fffaf0; color: #162e2c; font: inherit; font-size: max(1rem, 16px); }
+    input:focus-visible, select:focus-visible { outline-color: #f0d7a2; outline-offset: 2px; }
     fieldset { border: 0; padding: 0; margin: 1.5rem 0; min-width: 0; }
     legend { max-width: 100%; padding: 0; margin-bottom: .7rem; }
     .choices { display: flex; gap: .65rem; flex-wrap: wrap; }
     .choice { display: flex; align-items: center; gap: .55rem; min-width: 0; min-height: 48px; padding: .8rem 1rem; border: 1px solid #6f8784; border-radius: .65rem; cursor: pointer; font-weight: 400; touch-action: manipulation; }
     .choice:has(input:checked) { border-color: #f0d7a2; background: #f0d7a218; }
-    .meals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
-    .meals label { min-width: 0; }
+    .guest-entry { border: 1px solid #ffffff30; border-radius: .75rem; padding: 1rem; margin-top: 1rem; background: #ffffff08; }
+    .guest-entry-title { margin: 0; font-weight: 700; color: #f0d7a2; }
+    .guest-entry .field { margin-top: 1rem; }
     input[type="radio"] { flex-shrink: 0; accent-color: #f0d7a2; width: 1.1rem; height: 1.1rem; margin: 0; }
     button { margin-top: .5rem; width: 100%; }
     .privacy { font-size: .8rem; line-height: 1.6; color: #cedbd7; margin: 1rem 0 0; }
@@ -48,7 +49,6 @@
       summary { width: 100%; text-align: center; }
       form { padding: 1.25rem 1rem; }
       .choices { flex-direction: column; }
-      .meals { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     }
     @media (prefers-reduced-motion: no-preference) { details[open] form { animation: reveal .2s ease-out; } @keyframes reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } } }
   </style>
@@ -66,7 +66,7 @@
           <label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label>
         </p>
         <h2>Save your spot</h2>
-        <p class="hint">One response per party. All displayed fields are required.</p>
+        <p class="hint">One response per party. All displayed fields are required unless marked optional.</p>
         <label class="field" for="reservation-name">Whose name is the reservation under?</label>
         <input id="reservation-name" name="reservation-name" type="text" autocomplete="name" maxlength="150" pattern=".*\S.*" title="Enter a name, not only spaces." required>
         <fieldset>
@@ -76,18 +76,14 @@
             <label class="choice"><input type="radio" name="attendance" value="Not attending" required> Sorry, I can't make it</label>
           </div>
         </fieldset>
-        <div id="attending-fields">
+        <div id="attending-fields" hidden>
           <label class="field" for="guest-count">How many people, including you?</label>
-          <input id="guest-count" name="guest-count" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="count-hint">
+          <input id="guest-count" name="guest-count" type="number" min="1" max="20" step="1" inputmode="numeric" required aria-describedby="count-hint">
           <p class="hint" id="count-hint">Enter the total number of people in your party.</p>
-          <fieldset aria-describedby="meal-total">
-            <legend>How many of each meal?</legend>
-            <div class="meals">
-              <label for="meal-chicken">Chicken<input id="meal-chicken" name="meal-chicken" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
-              <label for="meal-beef">Beef<input id="meal-beef" name="meal-beef" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
-              <label for="meal-vegetarian">Vegetarian<input id="meal-vegetarian" name="meal-vegetarian" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
-            </div>
-            <p class="hint" id="meal-total" role="status" aria-live="polite">Enter one meal per guest. Use 0 for any meal you don't need.</p>
+          <fieldset aria-describedby="guest-details-hint">
+            <legend>Guest names, meals &amp; allergies</legend>
+            <p class="hint" id="guest-details-hint">Enter each guest's name, meal choice, and any allergies or dietary restrictions.</p>
+            <div id="guests-container"></div>
           </fieldset>
         </div>
         <input id="declined-count" type="hidden" name="guest-count" value="0" disabled>
@@ -101,82 +97,109 @@
   <script>
     // Replace this with your deployed Google Apps Script web app URL, ending in /exec.
     const scriptUrl = "https://script.google.com/macros/s/AKfycbzPNOWf2aY3Itdydi-2RJH8R-Gli0ytseiLtZlyS1atsTCzqg1ohqNr57inmFDlfng/exec";
+
     const form = document.forms["event-rsvp"];
     const attendingFields = document.getElementById("attending-fields");
     const declinedCount = document.getElementById("declined-count");
-    const guestCount = document.getElementById("guest-count");
-    const mealInputs = Array.from(form.querySelectorAll('.meals input'));
-    const mealTotal = document.getElementById("meal-total");
+    const guestCountInput = document.getElementById("guest-count");
+    const guestsContainer = document.getElementById("guests-container");
+    const reservationNameInput = document.getElementById("reservation-name");
     const submitButton = document.getElementById("submit-rsvp");
     const setupMessage = document.getElementById("setup-message");
-    const configured = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(scriptUrl);
 
-    if (configured) {
+    if (scriptUrl && scriptUrl.startsWith("https://")) {
       form.action = scriptUrl;
+      submitButton.disabled = false;
       setupMessage.hidden = true;
     }
 
-    function updateMealTotal() {
-      mealInputs.forEach((input) => input.setCustomValidity(""));
-      guestCount.setCustomValidity("");
-      if (guestCount.disabled) {
-        mealTotal.textContent = "";
+    function escapeAttr(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderGuests() {
+      const count = Math.min(Math.max(parseInt(guestCountInput.value, 10) || 0, 0), 20);
+      const existing = Array.from(guestsContainer.querySelectorAll(".guest-entry")).map((entry) => ({
+        name: entry.querySelector('input[name="guest-name"]').value,
+        meal: entry.querySelector('select[name="guest-meal"]').value,
+        allergies: entry.querySelector('input[name="guest-allergies"]').value
+      }));
+
+      guestsContainer.innerHTML = "";
+
+      for (let i = 0; i < count; i++) {
+        const saved = existing[i] || {
+          name: i === 0 ? reservationNameInput.value.trim() : "",
+          meal: "",
+          allergies: ""
+        };
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "guest-entry";
+        wrapper.innerHTML = `
+          <p class="guest-entry-title">Guest ${i + 1}</p>
+          <label class="field" for="guest-name-${i}">Guest full name
+            <input id="guest-name-${i}" name="guest-name" type="text" maxlength="150" pattern=".*\S.*" title="Enter a name, not only spaces." value="${escapeAttr(saved.name)}" required>
+          </label>
+          <label class="field" for="guest-meal-${i}">Meal choice
+            <select id="guest-meal-${i}" name="guest-meal" required>
+              <option value="" disabled ${saved.meal === "" ? "selected" : ""}>Select a meal...</option>
+              <option value="Chicken" ${saved.meal === "Chicken" ? "selected" : ""}>Chicken</option>
+              <option value="Beef" ${saved.meal === "Beef" ? "selected" : ""}>Beef</option>
+              <option value="Vegetarian" ${saved.meal === "Vegetarian" ? "selected" : ""}>Vegetarian</option>
+            </select>
+          </label>
+          <label class="field" for="guest-allergies-${i}">Allergies or dietary notes (optional)
+            <input id="guest-allergies-${i}" name="guest-allergies" type="text" maxlength="250" placeholder="None" value="${escapeAttr(saved.allergies)}">
+          </label>
+        `;
+        guestsContainer.appendChild(wrapper);
+      }
+    }
+
+    function updateAttendanceState() {
+      const selected = form.querySelector('input[name="attendance"]:checked');
+      if (!selected) {
+        attendingFields.hidden = true;
+        guestCountInput.disabled = true;
+        declinedCount.disabled = true;
         return;
       }
 
-      const guests = guestCount.valueAsNumber;
-      if (guestCount.validity.valid && (!/^\d+$/.test(guestCount.value) || !Number.isSafeInteger(guests))) {
-        guestCount.setCustomValidity("Enter a whole guest count using digits only.");
-      }
-      mealInputs.forEach((input) => {
-        if (input.validity.valid && (!/^\d+$/.test(input.value) || !Number.isSafeInteger(input.valueAsNumber))) {
-          input.setCustomValidity("Enter a whole meal quantity using digits only.");
+      if (selected.value === "Attending") {
+        attendingFields.hidden = false;
+        guestCountInput.disabled = false;
+        declinedCount.disabled = true;
+        if (!guestCountInput.value || Number(guestCountInput.value) < 1) {
+          guestCountInput.value = 1;
         }
-      });
-
-      if (!guestCount.validity.valid || mealInputs.some((input) => !input.validity.valid)) {
-        mealTotal.textContent = "Enter a positive whole guest count and a whole quantity of 0 or more for each meal.";
-        return;
-      }
-
-      const total = mealInputs.reduce((sum, input) => sum + input.valueAsNumber, 0);
-      const matches = Number.isSafeInteger(total) && total === guests;
-      mealTotal.textContent = `${total} of ${guests} meals selected. ${matches ? "You're all set!" : "Meal quantities must add up to the number of guests."}`;
-      if (!matches) {
-        mealInputs[0].setCustomValidity(`Select exactly ${guests} meals in total to match your guest count.`);
+        renderGuests();
+      } else {
+        attendingFields.hidden = true;
+        guestCountInput.disabled = true;
+        declinedCount.disabled = false;
+        guestsContainer.innerHTML = "";
       }
     }
 
-    function updateAttendance() {
-      const declined = form.elements.attendance.value === "Not attending";
-      attendingFields.hidden = declined;
-      guestCount.disabled = declined;
-      guestCount.required = !declined;
-      declinedCount.disabled = !declined;
-      mealInputs.forEach((input) => {
-        input.disabled = declined;
-        input.required = !declined;
-      });
-      updateMealTotal();
-    }
-
-    form.addEventListener("input", updateAttendance);
-    form.addEventListener("change", updateAttendance);
-    form.addEventListener("submit", (event) => {
-      if (!configured) {
-        event.preventDefault();
-        return;
+    reservationNameInput.addEventListener("blur", () => {
+      const firstGuest = document.getElementById("guest-name-0");
+      if (firstGuest && !firstGuest.value.trim()) {
+        firstGuest.value = reservationNameInput.value.trim();
       }
-      submitButton.disabled = true;
-      submitButton.textContent = "Sending...";
     });
-    window.addEventListener("pageshow", () => {
-      updateAttendance();
-      submitButton.disabled = !configured;
-      submitButton.textContent = "Send my RSVP";
+
+    form.querySelectorAll('input[name="attendance"]').forEach((radio) => {
+      radio.addEventListener("change", updateAttendanceState);
     });
-    updateAttendance();
-    submitButton.disabled = !configured;
+
+    guestCountInput.addEventListener("input", renderGuests);
+
+    updateAttendanceState();
   </script>
 </body>
 </html>
