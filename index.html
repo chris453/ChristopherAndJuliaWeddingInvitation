@@ -9,10 +9,12 @@
     :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #fffaf0; background: #102b2b; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; min-height: 100svh; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: linear-gradient(90deg, #071f27b8, #071f2738), url("background.jpeg") center / cover fixed; }
-    main { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; width: min(calc(100% - 2.5rem), 1100px); min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100svh     - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); margin: auto; padding: clamp(3rem, 10vh, 7rem) 0; overflow-wrap: anywhere; }
+    main { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; width: min(calc(100% - 2.5rem), 1100px); min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100svh     - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); margin: auto; padding: clamp(1.5rem, 4vh, 3rem) 0; overflow-wrap: anywhere; }
     .eyebrow { letter-spacing: .24em; text-transform: uppercase; font-size: .8rem; font-weight: 700; color: #f0d7a2; }
-    h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(3.5rem, 10vw, 7rem); line-height: 1.04; margin: 1rem 0; max-width: 9ch; }
-    .intro { font-size: 1.15rem; line-height: 1.7; max-width: 35rem; }
+    h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(3.5rem, 10vw, 7rem); line-height: 1.04; margin: .6rem 0; max-width: 9ch; }
+    .intro { font-size: 1.15rem; line-height: 1.7; max-width: 35rem; margin: 0; }
+    /* Keeps the greeting at the top and the details and RSVP at the bottom */
+    .event-meta { margin-top: auto !important; }
     .event-meta { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; max-width: 36rem; margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid #f0d7a255; }
     .event-meta > div { min-width: 0; }
     .meta-label { margin: 0 0 .4rem; letter-spacing: .2em; text-transform: uppercase; font-size: .75rem; font-weight: 700; color: #f0d7a2; }
@@ -48,11 +50,56 @@
     noscript p { padding: 1rem; background: #562c24; border-radius: .5rem; }
     /* Laptops and larger (14" MacBook Pro and up): show more of the top of the photo.
        Lower % = photo sits lower. 0% = very top, 50% = centred. */
-    @media (min-width: 1280px) and (pointer: fine) { body { background-position: center, center 20%; } }
+      @media (min-width: 601px) {
+        body {
+          /* Flips the darker overlay gradient to the right side behind the text */
+          background-image: linear-gradient(270deg, #071f27b8, #071f2738), url("background.jpeg");
+          background-size: auto, cover;
+          background-position: center, center top;
+          background-repeat: no-repeat;
+        }
+        main {
+          text-shadow: 0 2px 10px #000c;
+          width: auto;
+          max-width: 42rem; /* Keeps the text column tidy on the right */
+          margin: 0 0 0 auto; /* Pushes the entire text block to the right side */
+          padding: 1rem 3rem 2.5rem;
+          align-items: flex-end; /* Aligns items to the right edge */
+          text-align: right; /* Right-aligns the text */
+        }
+        .event-meta {
+          justify-content: flex-end; /* Aligns "When" and "Where" to the right */
+        }
+        summary {
+          margin-left: auto; /* Moves the "RSVP here" button to the right */
+        }
+        form {
+          text-shadow: none;
+          text-align: left; /* Keeps form labels and inputs normal left-aligned when opened */
+        }
+      }
+
     @media (max-width: 600px), (pointer: coarse) { body { background-attachment: scroll; } }
     @media (max-width: 600px) {
-      main { width: calc(100% - 2rem); padding: 2rem 0; }
-      h1 { font-size: clamp(2.5rem, 12vw, 4.5rem); }
+      body {
+        /* Lower % = shows more of the left side of the photo (0% = far-left edge) */
+        background-position: center, 25% center;
+      }
+      main {
+        width: calc(100% - 2rem);
+        padding: .75rem 0 1.25rem;
+      }
+      h1 {
+        font-size: clamp(2.5rem, 12vw, 4.5rem);
+        margin-top: auto;
+      }
+      .event-meta {
+        margin-top: 1.25rem !important;
+        padding-top: 1rem;
+      }
+      details {
+        margin-top: 1.25rem;
+      }
       .intro { font-size: 1rem; }
       .eyebrow { line-height: 1.7; letter-spacing: .16em; }
       summary { width: 100%; text-align: center; }
@@ -60,6 +107,7 @@
       .choices { flex-direction: column; }
       .name-row { grid-template-columns: 1fr; }
     }
+
     @media (prefers-reduced-motion: no-preference) { details[open] form { animation: reveal .2s ease-out; } @keyframes reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } } }
   </style>
 </head>
